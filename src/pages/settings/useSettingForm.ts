@@ -23,16 +23,18 @@ export function useSettingForm<K extends SettingsKey>(key: K) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  async function save() {
-    if (!value) return
+  async function save(): Promise<boolean> {
+    if (!value) return false
     setSaving(true)
     try {
       await saveSetting(key, value)
       setInitial(JSON.stringify(value))
       toast.success('Configuración guardada.')
+      return true
     } catch (e) {
       toast.error(friendlyError(e))
       load()
+      return false
     } finally {
       setSaving(false)
     }

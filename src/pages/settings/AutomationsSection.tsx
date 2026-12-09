@@ -1,4 +1,6 @@
-import { Lock } from 'lucide-react'
+import { Hand, Lock } from 'lucide-react'
+import { Segmented } from '@/components/ui/Segmented'
+import { setPublishModeCache } from '@/hooks/usePublishMode'
 import { listIntegrations } from '@/lib/api/settings'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/auth/AuthProvider'
@@ -22,10 +24,39 @@ export function AutomationsSection() {
   const n8n = integrations.data.find((i) => i.key === 'n8n')!
   const igReady = ig.status === 'connected'
   const aiReady = ai.status === 'connected'
+  const manual = v.publish_mode !== 'auto'
 
   return (
     <>
       <Card className="divide-y divide-cream-200">
+        <div className="space-y-3 p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[0.92rem] text-cocoa-800">Cómo se publica en Instagram</p>
+              <p className="text-xs text-cocoa-500">El agente y las aprobaciones funcionan igual en los dos modos.</p>
+            </div>
+            {isAdmin ? (
+              <Segmented
+                value={manual ? 'manual' : 'auto'}
+                onChange={(m) => f.patch(m === 'manual' ? { publish_mode: 'manual', auto_publish_enabled: false } : { publish_mode: 'auto' })}
+                options={[
+                  { value: 'manual', label: 'Manual' },
+                  { value: 'auto', label: 'Automático' },
+                ]}
+              />
+            ) : (
+              <span className="text-sm text-cocoa-700">{manual ? 'Manual' : 'Automático'}</span>
+            )}
+          </div>
+          {manual && (
+            <p className="flex gap-2 rounded-xl bg-champagne-100/60 px-3.5 py-3 text-xs text-cocoa-700 ring-1 ring-champagne-200">
+              <Hand className="size-4 shrink-0 text-gold-600" strokeWidth={1.5} />
+              Instagram en pausa · modo manual. La app no se conecta con Instagram: en cada contenido aprobado usá
+              “Descargar para publicar”, publicalo desde la app de Instagram y después “Marcar como publicado”.
+            </p>
+          )}
+        </div>
+        {!manual && (
         <div className="space-y-3 p-5 sm:p-7">
           <Toggle
             checked={v.auto_publish_enabled}
@@ -40,6 +71,7 @@ export function AutomationsSection() {
             </p>
           )}
         </div>
+        )}
         <div className="space-y-3 p-5 sm:p-7">
           <Toggle
             checked={v.agent_auto_proposals}
@@ -63,7 +95,13 @@ export function AutomationsSection() {
           <IntegrationStatusPill status={n8n.status} />
         </div>
       </Card>
-      <SaveBar dirty={f.dirty} saving={f.saving} onSave={f.save} />
+      <SaveBar
+        dirty={f.dirty}
+        saving={f.saving}
+        onSave={async () => {
+          if (await f.save()) setPublishModeCache(manual ? 'manual' : 'auto')
+        }}
+      />
     </>
   )
 }

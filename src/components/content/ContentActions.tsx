@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addDays, setHours, setMinutes } from 'date-fns'
-import { CalendarClock, Check, PencilLine, RotateCcw, Send, X, CalendarX2, AlertTriangle, Camera } from 'lucide-react'
+import { CalendarClock, Check, PencilLine, RotateCcw, Send, X, CalendarX2, AlertTriangle, Camera, Download, CheckCircle2 } from 'lucide-react'
 import type { ContentStatus } from '@shared/content'
 import { ACTION_LABELS, availableTransitions, EDITABLE_STATUSES, type WorkflowAction } from '@shared/workflow'
 import { checkContent, hasBlockingErrors, type CheckResult } from '@shared/contentChecks'
@@ -13,6 +13,8 @@ import { Modal } from '../ui/Modal'
 import { Field, Input, Textarea } from '../ui/Field'
 import { useToast } from '../ui/Toast'
 import { ChecksList } from './ChecksList'
+import { ManualPublishModal } from './ManualPublishModal'
+import { usePublishMode } from '@/hooks/usePublishMode'
 
 const ICONS: Partial<Record<WorkflowAction, typeof Check>> = {
   submit: Send,
@@ -46,8 +48,10 @@ export function ContentActions({
 }) {
   const { isAdmin } = useAuth()
   const toast = useToast()
+  const mode = usePublishMode()
+  const [manualOpen, setManualOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [modal, setModal] = useState<null | 'reject' | 'schedule' | 'reschedule' | 'checks'>(null)
+  const [modal, setModal] = useState<null | 'reject' | 'schedule' | 'reschedule' | 'checks' | 'mark_published'>(null)
   const [reason, setReason] = useState('')
   const [when, setWhen] = useState('')
   const [checks, setChecks] = useState<CheckResult[]>([])
@@ -95,6 +99,10 @@ export function ContentActions({
       setModal('reject')
       return
     }
+    if (action === 'mark_published_manual') {
+      setModal('mark_published')
+      return
+    }
     if (action === 'schedule') {
       setWhen(defaultScheduleDate(item.scheduled_at))
       setModal('schedule')
@@ -132,7 +140,8 @@ export function ContentActions({
     }
   }
 
-  const ordered = [...transitions].sort(
+  const canPublishManually = item.status === 'approved' || item.status === 'scheduled'
+  const ordered = [...transitions].filter((t) => t.action !== 'mark_published_manual').sort(
     (a, b) => Number(PRIMARY.includes(b.action)) - Number(PRIMARY.includes(a.action)),
   )
 
@@ -155,7 +164,27 @@ export function ContentActions({
           </Button>
         )
       })}
-      {isAdmin && (item.status === 'approved' || item.status === 'scheduled') && (
+      {canPublishManually && (
+        <>
+          <Button
+            size={size}
+            variant="gold"
+            icon={<Download className="size-3.5" strokeWidth={1.75} />}
+            onClick={() => setManualOpen(true)}
+          >
+            Descargar para publicar
+          </Button>
+          <Button
+            size={size}
+            variant="secondary"
+            icon={<CheckCircle2 className="size-3.5" strokeWidth={1.75} />}
+            onClick={() => setModal('mark_published')}
+          >
+            Marcar como publicado
+          </Button>
+        </>
+      )}
+      {mode === 'auto' && isAdmin && canPublishManually && (
         <Button
           size={size}
           variant="gold"
@@ -250,10 +279,42 @@ export function ContentActions({
         </Field>
         <p className="mt-4 flex gap-2 rounded-xl bg-amber-100/60 px-3.5 py-3 text-xs text-amber-600">
           <AlertTriangle className="size-4 shrink-0" strokeWidth={1.5} />
-          La publicación automática está desactivada hasta configurar Instagram. Programar reserva la fecha en el
-          calendario; no publica nada todavía.
+          {mode === 'manual'
+            ? 'Instagram está en modo manual: programar reserva la fecha en el calendario. Ese día publicalo a mano con “Descargar para publicar” y después marcalo como publicado.'
+            : 'Se publica solo en esa fecha si la publicación automática está activada en Configuración → Automatizaciones.'}
         </p>
       </Modal>
+
+      <Modal
+        open={modal === 'mark_published'}
+        onClose={() => setModal(null)}
+        eyebrow="Marcar como publicado"
+        title={item.title}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setModal(null)}>
+              Volver
+            </Button>
+            <Button
+              variant="gold"
+              loading={busy === 'mark_published_manual'}
+              onClick={() => go('published', 'mark_published_manual')}
+            >
+              Sí, ya está en Instagram
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-cocoa-600">
+          Confirmá solo si ya lo publicaste en Instagram. Queda como <span className="text-cocoa-900">Publicado</span> en el
+          calendario con la fecha de hoy y ya no se puede editar.
+        </p>
+      </Modal>
+
+      {canPublishManually && (
+        <ManualPublishModal item={item} open={manualOpen} onClose={() => setManualOpen(false)} onPublished={onChanged} />
+      )}
 
       <Modal
         open={modal === 'checks'}

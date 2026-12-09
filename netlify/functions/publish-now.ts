@@ -2,7 +2,7 @@ import type { Config } from '@netlify/functions'
 import { requireTeamMember } from '../lib/auth.ts'
 import { handleError, HttpError, json } from '../lib/http.ts'
 import { logServer, supabaseAdmin } from '../lib/supabaseAdmin.ts'
-import { signManual } from '../lib/publisher.ts'
+import { publishMode, signManual } from '../lib/publisher.ts'
 
 /**
  * POST /api/publish-now { content_id } — solo administradores.
@@ -14,6 +14,9 @@ export default async (req: Request) => {
     const user = await requireTeamMember(req, { admin: true })
     const { content_id } = (await req.json().catch(() => ({}))) as { content_id?: string }
     if (typeof content_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(content_id)) throw new HttpError(400, 'invalid_input', 'Contenido inválido.')
+
+    if ((await publishMode()) === 'manual')
+      throw new HttpError(409, 'manual_mode', 'Instagram está en modo manual: usá "Descargar para publicar" y después "Marcar como publicado".')
 
     const db = supabaseAdmin()
     const { data: ig } = await db.from('integrations').select('status').eq('key', 'instagram').single()

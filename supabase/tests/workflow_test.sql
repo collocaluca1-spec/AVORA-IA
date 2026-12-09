@@ -102,7 +102,7 @@ select tst.check((select count(*) from content_items where id = '11111111-1111-1
 -- 10) Integraciones y publicación automática
 update integrations set status = 'connected' where key = 'instagram';
 select tst.check((select status from integrations where key = 'instagram') = 'not_configured', 'instagram sigue no configurado');
-select tst.expect_fail($$update app_settings set value = jsonb_set(value, '{auto_publish_enabled}', 'true') where key = 'automations'$$, 'auto-publicación sin Instagram');
+select tst.expect_fail($$update app_settings set value = value || '{"publish_mode":"auto","auto_publish_enabled":true}' where key = 'automations'$$, 'auto-publicación sin Instagram');
 select tst.as_user('00000000-0000-0000-0000-00000000000e');
 update app_settings set value = jsonb_set(value, '{tone}', '"x"') where key = 'brand_identity';
 select tst.check((select value->>'tone' from app_settings where key = 'brand_identity') <> 'x', 'editor no cambia configuración');
@@ -117,6 +117,22 @@ select tst.check((select count(*) from activity_log) > 5, 'log no se borra');
 -- 12) Ideas: el panel no puede hacerse pasar por el agente
 insert into content_ideas (title, origin) values ('Idea', 'agent');
 select tst.check((select origin from content_ideas limit 1) = 'manual', 'origen forzado a manual');
+
+-- 13) Modo manual: el equipo marca como publicado lo aprobado o programado
+select tst.as_user('00000000-0000-0000-0000-00000000000e');
+insert into content_items (id, title, caption, format) values ('22222222-2222-2222-2222-222222222222', 'Manual', 'Texto', 'post_square');
+update content_items set status = 'pending_approval' where id = '22222222-2222-2222-2222-222222222222';
+select tst.expect_fail($$update content_items set status = 'published' where id = '22222222-2222-2222-2222-222222222222'$$, 'pendiente no se marca publicado');
+select tst.as_user('00000000-0000-0000-0000-00000000000a');
+update content_items set status = 'approved' where id = '22222222-2222-2222-2222-222222222222';
+select tst.as_user('00000000-0000-0000-0000-00000000000e');
+select tst.expect_fail($$update content_items set status = 'published', caption = 'otro' where id = '22222222-2222-2222-2222-222222222222'$$, 'no editar y publicar a la vez');
+update content_items set status = 'published' where id = '22222222-2222-2222-2222-222222222222';
+select tst.check((select status = 'published' and published_at is not null from content_items where id = '22222222-2222-2222-2222-222222222222'), 'marcado publicado a mano con fecha');
+select tst.as_server();
+update integrations set status = 'connected' where key = 'instagram';
+update app_settings set value = value || '{"publish_mode":"manual","auto_publish_enabled":true}' where key = 'automations';
+select tst.check((select (value->>'auto_publish_enabled')::boolean = false from app_settings where key = 'automations'), 'modo manual apaga la auto-publicación');
 
 select tst.as_server();
 \echo '✔ Todas las pruebas de base de datos pasaron'

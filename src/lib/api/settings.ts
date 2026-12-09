@@ -25,6 +25,8 @@ export interface ContentPreferences {
   avoid_repeat_days: number
 }
 export interface Automations {
+  /** 'manual' (por defecto): se publica a mano desde la app de Instagram. */
+  publish_mode?: 'manual' | 'auto'
   auto_publish_enabled: boolean
   agent_auto_proposals: boolean
   agent_proposals_per_week: number
