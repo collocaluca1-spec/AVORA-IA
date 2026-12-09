@@ -20,15 +20,28 @@ export function verifyManual(contentId: string, sig: unknown): boolean {
   return expected.length === got.length && timingSafeEqual(expected, got)
 }
 
-/** ¿Está activa la publicación automática y conectado Instagram? */
+/**
+ * Modo de publicación. 'manual' (por defecto): el equipo descarga lo aprobado,
+ * lo publica a mano en Instagram y lo marca como publicado; el servidor no
+ * llama a la API de Instagram. 'auto': publicación automática (si está activada).
+ */
+export async function publishMode(): Promise<'manual' | 'auto'> {
+  const { data } = await supabaseAdmin().from('app_settings').select('value').eq('key', 'automations').single()
+  return data?.value?.publish_mode === 'auto' ? 'auto' : 'manual'
+}
+
+/** ¿Está en modo automático, con la publicación activada y Instagram conectado? */
 export async function autoPublishReady(): Promise<boolean> {
   const db = supabaseAdmin()
   const [{ data: auto }, { data: ig }] = await Promise.all([
     db.from('app_settings').select('value').eq('key', 'automations').single(),
     db.from('integrations').select('status').eq('key', 'instagram').single(),
   ])
-  return Boolean(auto?.value?.auto_publish_enabled) && ig?.status === 'connected'
+  return auto?.value?.publish_mode === 'auto' && Boolean(auto?.value?.auto_publish_enabled) && ig?.status === 'connected'
 }
+
+/** No se publica nada cuya hora pasó hace más de esto (p. ej. al volver del modo manual). */
+export const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 
 /**
  * Pasa a "Programado" lo aprobado que tiene fecha, y devuelve los ids de lo
@@ -44,6 +57,7 @@ export async function dueItems(now = new Date()): Promise<string[]> {
     .select('id')
     .eq('status', 'scheduled')
     .lte('scheduled_at', now.toISOString())
+    .gte('scheduled_at', new Date(now.getTime() - STALE_AFTER_MS).toISOString())
     .order('scheduled_at')
     .limit(6)
   return (due ?? []).map((d) => d.id as string)
@@ -51,6 +65,8 @@ export async function dueItems(now = new Date()): Promise<string[]> {
 
 /** Publica un contenido programado. Lo reclama de forma atómica (no se publica dos veces). */
 export async function publishOne(contentId: string, opts: { manual?: boolean } = {}): Promise<void> {
+  // Modo manual: nunca se llama a la API de Instagram (el contenido no se toca).
+  if ((await publishMode()) === 'manual') return
   const db = supabaseAdmin()
   const { data: item } = await db
     .from('content_items')

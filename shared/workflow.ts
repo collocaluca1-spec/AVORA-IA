@@ -33,6 +33,8 @@ export type WorkflowAction =
   | 'start_publishing'
   | 'mark_published'
   | 'mark_error'
+  | 'mark_published_manual'
+  | 'restore_approved'
 
 export const TRANSITIONS: Transition[] = [
   { from: 'draft', to: 'pending_approval', actor: 'team', action: 'submit' },
@@ -51,6 +53,9 @@ export const TRANSITIONS: Transition[] = [
   { from: 'scheduled', to: 'publishing', actor: 'server', action: 'start_publishing' },
   { from: 'publishing', to: 'published', actor: 'server', action: 'mark_published' },
   { from: 'publishing', to: 'error', actor: 'server', action: 'mark_error' },
+  { from: 'approved', to: 'published', actor: 'team', action: 'mark_published_manual' },
+  { from: 'scheduled', to: 'published', actor: 'team', action: 'mark_published_manual' },
+  { from: 'error', to: 'approved', actor: 'server', action: 'restore_approved' },
   { from: 'error', to: 'draft', actor: 'team', action: 'back_to_draft' },
   { from: 'error', to: 'pending_approval', actor: 'team', action: 'submit' },
   { from: 'rejected', to: 'draft', actor: 'team', action: 'reopen' },
@@ -103,4 +108,6 @@ export const ACTION_LABELS: Record<WorkflowAction, string> = {
   start_publishing: 'Publicar',
   mark_published: 'Marcar publicado',
   mark_error: 'Marcar error',
+  mark_published_manual: 'Marcar como publicado',
+  restore_approved: 'Volver a aprobado',
 }

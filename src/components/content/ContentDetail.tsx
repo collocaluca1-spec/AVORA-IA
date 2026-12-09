@@ -31,6 +31,8 @@ const EVENT_LABELS: Record<string, string> = {
   start_publishing: 'Publicando',
   mark_published: 'Publicado',
   mark_error: 'Error',
+  mark_published_manual: 'Publicado a mano en Instagram',
+  restore_approved: 'Vuelto a aprobado (Instagram en pausa)',
 }
 
 /** Ficha completa de un contenido: vista previa, datos, historial y acciones. */

@@ -218,9 +218,13 @@ export default function DashboardPage() {
               {integrations.error && <ErrorNote message={integrations.error} />}
             </ul>
             <div className="mx-5 mb-5 flex items-center justify-between rounded-xl bg-cream-100 px-4 py-3 ring-1 ring-cream-200 sm:mx-6">
-              <span className="text-sm text-cocoa-700">Publicación automática</span>
-              <span className={cn('text-xs', automations.data?.auto_publish_enabled ? 'text-sage-600' : 'text-cocoa-500')}>
-                {automations.data?.auto_publish_enabled ? 'Activada' : 'Desactivada'}
+              <span className="text-sm text-cocoa-700">Publicación en Instagram</span>
+              <span className={cn('text-xs', automations.data?.publish_mode === 'auto' && automations.data?.auto_publish_enabled ? 'text-sage-600' : 'text-cocoa-500')}>
+                {automations.data?.publish_mode !== 'auto'
+                  ? 'Manual (en pausa)'
+                  : automations.data?.auto_publish_enabled
+                    ? 'Automática'
+                    : 'Desactivada'}
               </span>
             </div>
           </Card>

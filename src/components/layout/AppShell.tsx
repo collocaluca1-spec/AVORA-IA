@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { usePublishMode } from '@/hooks/usePublishMode'
 import {
   LayoutDashboard,
   Wand2,
@@ -12,6 +13,7 @@ import {
   LogOut,
   Menu,
   X,
+  Hand,
 } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { db } from '@/lib/supabase'
@@ -46,6 +48,7 @@ function usePendingCount() {
 export function AppShell() {
   const { profile, signOut, session } = useAuth()
   const pending = usePendingCount()
+  const publishMode = usePublishMode()
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
   useEffect(() => setMenuOpen(false), [pathname])
@@ -142,6 +145,15 @@ export function AppShell() {
 
       <main className="min-w-0 px-4 pb-28 pt-6 sm:px-8 lg:px-12 lg:pb-14 lg:pt-12">
         <div className="mx-auto max-w-[1240px]">
+          {publishMode === 'manual' && (
+            <p className="mb-6 flex items-center gap-2 rounded-full bg-champagne-100/70 px-4 py-2 text-xs text-cocoa-700 ring-1 ring-champagne-200 sm:text-[0.8rem]">
+              <Hand className="size-3.5 shrink-0 text-gold-600" strokeWidth={1.75} />
+              <span>
+                <span className="text-cocoa-900">Instagram en pausa · modo manual.</span> Lo aprobado se publica a mano con
+                “Descargar para publicar”.
+              </span>
+            </p>
+          )}
           <Outlet />
         </div>
       </main>
